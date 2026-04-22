@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>② 量子化専用デモ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+JP:wght@400;700;900&display=swap');
+:root {
+  --bg:#0f0b14; --panel:#18121e; --border:#2a1c38;
+  --accent:#c084fc; --accent2:#fb923c; --text:#d8c8e8; --muted:#5a4a6a;
+  --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(192,132,252,.03) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(192,132,252,.03) 1px,transparent 1px);
+  background-size:44px 44px;pointer-events:none;z-index:0;}
+.page{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:32px 20px 60px;}
+
+.badge{display:inline-block;font-family:'Share Tech Mono',monospace;font-size:10px;
+  letter-spacing:3px;padding:4px 10px;border:1px solid var(--accent);
+  color:var(--accent);border-radius:2px;margin-bottom:12px;}
+h1{font-size:clamp(22px,4vw,34px);font-weight:900;color:#fff;line-height:1.2;margin-bottom:6px;}
+h1 em{color:var(--accent);font-style:normal;}
+.goal{font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--muted);
+  margin-bottom:28px;padding:10px 14px;border-left:3px solid var(--accent);background:rgba(192,132,252,.05);}
+.goal strong{color:var(--accent);}
+
+.upload-zone{border:2px dashed var(--border);border-radius:4px;padding:20px;text-align:center;
+  cursor:pointer;transition:all .2s;margin-bottom:16px;position:relative;background:var(--panel);}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.upload-icon{font-size:24px;margin-bottom:4px;}
+.upload-text{font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--text);}
+.upload-sub{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:3px;}
+.upload-info{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent);margin-top:6px;display:none;}
+
+.src-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;}
+.row-lbl{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;}
+.src-btn{font-family:'Share Tech Mono',monospace;font-size:11px;padding:6px 14px;
+  border:1px solid var(--border);background:var(--panel);color:var(--muted);
+  cursor:pointer;border-radius:2px;transition:all .15s;}
+.src-btn:hover{border-color:var(--accent);color:var(--accent);}
+.src-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(192,132,252,.1);}
+
+.fixed-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+.fixed-tag{font-family:'Share Tech Mono',monospace;font-size:11px;padding:5px 12px;
+  border:1px solid #1c3a1c;background:rgba(34,197,94,.06);color:#4ade80;border-radius:2px;}
+
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+@media(max-width:580px){.panels{grid-template-columns:1fr;}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:14px;}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.pl{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+.wave-wrap{position:relative;width:100%;height:130px;border:1px solid var(--border);
+  border-radius:2px;background:#0c0812;overflow:hidden;cursor:pointer;}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.8);
+  pointer-events:none;display:none;transform:translateX(-50%);}
+.playhead.active{display:block;}
+
+/* quantization zoom panel */
+.zoom-panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;
+  padding:14px;margin-bottom:16px;}
+.zoom-label{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;
+  color:var(--muted);text-transform:uppercase;margin-bottom:8px;}
+.zoom-wrap{position:relative;width:100%;height:100px;border:1px solid var(--border);
+  border-radius:2px;background:#0c0812;overflow:hidden;}
+.zoom-note{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:6px;}
+
+.slider-block{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:18px;margin-bottom:16px;}
+.sl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.sl-name{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:1px;color:var(--text);}
+.sl-val{font-family:'Share Tech Mono',monospace;font-size:20px;font-weight:700;color:#fff;}
+.sl-val.warn{color:var(--warn);} .sl-val.bad{color:var(--bad);}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:var(--border);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;
+  border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);cursor:pointer;}
+.sl-hint{margin-top:6px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);}
+.bits-markers{display:flex;justify-content:space-between;margin-top:4px;padding:0 2px;}
+.bits-markers span{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);}
+
+.metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;}
+.metric{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:12px;text-align:center;}
+.mv{font-family:'Share Tech Mono',monospace;font-size:18px;font-weight:700;color:var(--accent);margin-bottom:3px;}
+.mv.warn{color:var(--warn);} .mv.bad{color:var(--bad);}
+.mn{font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-family:'Share Tech Mono',monospace;}
+
+.play-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+.play-btn{flex:1;min-width:90px;padding:12px 8px;border:1px solid;border-radius:4px;
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;cursor:pointer;
+  transition:all .15s;display:flex;align-items:center;justify-content:center;gap:5px;}
+.play-btn.orig  {border-color:var(--accent);color:var(--accent);background:rgba(192,132,252,.06);}
+.play-btn.orig:hover  {background:rgba(192,132,252,.14);}
+.play-btn.orig.playing{background:var(--accent);color:#000;}
+.play-btn.degrad{border-color:var(--accent2);color:var(--accent2);background:rgba(251,146,60,.06);}
+.play-btn.degrad:hover{background:rgba(251,146,60,.14);}
+.play-btn.degrad.playing{background:var(--accent2);color:#000;}
+.play-btn.toggle{border-color:#34d399;color:#34d399;background:rgba(52,211,153,.06);}
+.play-btn.toggle:hover{background:rgba(52,211,153,.14);}
+.play-btn.toggle.playing{background:#34d399;color:#000;}
+.play-btn.stop  {border-color:var(--muted);color:var(--muted);background:transparent;flex:0 0 auto;min-width:64px;}
+.play-btn.stop:hover{border-color:#fff;color:#fff;}
+
+.dl-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+.dl-btn{flex:1;min-width:120px;padding:9px 8px;border:1px solid;border-radius:3px;
+  font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;
+  cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:5px;}
+.dl-btn.orig-dl{border-color:#1a1a3a;color:#a5b4fc;background:rgba(192,132,252,.03);}
+.dl-btn.orig-dl:hover{border-color:var(--accent);color:var(--accent);}
+.dl-btn.deg-dl {border-color:#3a1a08;color:#fed7aa;background:rgba(251,146,60,.03);}
+.dl-btn.deg-dl:hover{border-color:var(--accent2);color:var(--accent2);}
+
+.info{padding:12px 16px;border:1px solid var(--border);border-radius:4px;
+  font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);line-height:1.9;background:var(--panel);}
+.info strong{color:var(--text);}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="badge">DEMO 02 / 03</div>
+  <h1>量子化ビット数 <em>専用</em> デモ</h1>
+  <div class="goal">
+    <strong>目的：</strong>ビット数を下げると「量子化ノイズが増える・波形が階段状になる」を体感する。<br>
+    サンプリングレートは 44100 Hz 固定。劣化はすべて量子化によるものです。
+  </div>
+
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept="audio/*">
+    <div class="upload-icon">🎵</div>
+    <div class="upload-text">音声ファイルをドロップ / クリックして選択（〜10秒）</div>
+    <div class="upload-sub">WAV / MP3 / OGG 対応 · ステレオ→モノラル自動変換</div>
+    <div class="upload-info" id="uploadInfo"></div>
+  </div>
+
+  <div class="src-row">
+    <span class="row-lbl">音源：</span>
+    <button class="src-btn active" data-src="chirp">スウィープ</button>
+    <button class="src-btn" data-src="noise">ホワイトノイズ</button>
+    <button class="src-btn" id="wavBtn" data-src="wav" style="display:none">読込ファイル</button>
+  </div>
+
+  <div class="fixed-row">
+    <div class="fixed-tag">✓ サンプリングレート：44100 Hz 固定</div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="ph"><div class="pl">▸ 原信号</div><div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--accent)" id="tO">--:---</div></div>
+      <div class="wave-wrap" id="wrapOrig"><canvas id="cO"></canvas><div class="playhead" id="phO"></div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><div class="pl">▸ 劣化後（量子化）</div><div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--accent2)" id="tD">--:---</div></div>
+      <div class="wave-wrap" id="wrapDeg"><canvas id="cD"></canvas><div class="playhead" id="phD"></div></div>
+    </div>
+  </div>
+
+  <!-- 量子化ズームパネル：波形の「階段」を拡大表示 -->
+  <div class="zoom-panel">
+    <div class="zoom-label">▸ 量子化ステップ 拡大表示（先頭 5ms）</div>
+    <div class="zoom-wrap"><canvas id="cZoom"></canvas></div>
+    <div class="zoom-note">原信号（緑）と量子化後（橙）の差が量子化誤差＝ノイズです</div>
+  </div>
+
+  <div class="slider-block">
+    <div class="sl-head">
+      <div class="sl-name">量子化ビット数</div>
+      <div class="sl-val" id="bitsDisp">16 bit</div>
+    </div>
+    <input type="range" id="bitsSlider" min="1" max="16" value="16" step="1">
+    <div class="bits-markers">
+      <span>1 bit</span><span>4 bit</span><span>8 bit</span><span>12 bit</span><span>16 bit</span>
+    </div>
+    <div class="sl-hint" id="bitsHint"></div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric"><div class="mv" id="mSNR">∞ dB</div><div class="mn">SNR（理論値）</div></div>
+    <div class="metric"><div class="mv" id="mLevels">65536</div><div class="mn">量子化レベル数</div></div>
+    <div class="metric"><div class="mv" id="mStep">0.003 %</div><div class="mn">ステップ幅（振幅比）</div></div>
+  </div>
+
+  <div class="play-row">
+    <button class="play-btn orig"   id="btnO">▶ 原信号</button>
+    <button class="play-btn degrad" id="btnD">▶ 劣化信号</button>
+    <button class="play-btn toggle" id="btnT">⇄ A/B 比較</button>
+    <button class="play-btn stop"   id="btnS">■ 停止</button>
+  </div>
+
+  <div class="dl-row">
+    <button class="dl-btn orig-dl" id="dlO">⬇ 原信号 .wav</button>
+    <button class="dl-btn deg-dl"  id="dlD">⬇ 劣化信号 .wav</button>
+  </div>
+
+  <div class="info">
+    <strong>体験のコツ：</strong>スライダーを左（低ビット）に動かしてください。<br>
+    8bit では「ザラつき」が聴こえ始めます。4bit では明らかなノイズ。1〜2bit は矩形波になります。<br>
+    拡大表示パネルで波形の「階段」が視覚的に確認できます。階段の高さがノイズの大きさです。
+  </div>
+</div>
+<script>
+const NATIVE_SR = 44100;
+const SYNTH_DUR = 3.0;
+const MAX_DUR   = 10.0;
+const FIXED_SR  = 44100; // 固定
+
+let src = 'chirp', wavPCM = null;
+let origBuf = null, degBuf = null;
+let actx = null, node = null, startT = 0, tog = null, raf = null;
+
+function ctx(){ if(!actx) actx=new(window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended')actx.resume(); return actx; }
+
+function gen(){
+  if(src==='wav'&&wavPCM) return wavPCM.slice(0,Math.min(wavPCM.length,Math.floor(NATIVE_SR*MAX_DUR)));
+  const N=Math.floor(NATIVE_SR*SYNTH_DUR), buf=new Float32Array(N);
+  if(src==='chirp') for(let i=0;i<N;i++){const t=i/NATIVE_SR,f=200+(18000-200)*(t/SYNTH_DUR);buf[i]=Math.sin(2*Math.PI*f*t)*.7;}
+  else for(let i=0;i<N;i++) buf[i]=(Math.random()*2-1)*.6;
+  return buf;
+}
+
+function degrade(orig,bits){
+  const levels=Math.pow(2,bits), out=new Float32Array(orig.length);
+  for(let i=0;i<orig.length;i++){
+    const q=Math.round((orig[i]+1)/2*(levels-1))/(levels-1)*2-1;
+    out[i]=Math.max(-1,Math.min(1,q));
+  }
+  return out;
+}
+
+// ─── Draw waveform ────────────────────────────────────────────────────────────
+function drawWave(canvas,buf,color){
+  const dpr=devicePixelRatio||1,W=canvas.clientWidth,H=canvas.clientHeight;
+  if(!W||!H)return;canvas.width=W*dpr;canvas.height=H*dpr;
+  const c=canvas.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+  [.25,.5,.75].forEach(r=>{c.beginPath();c.strokeStyle=r===.5?'rgba(255,255,255,.1)':'rgba(255,255,255,.04)';c.lineWidth=1;c.moveTo(0,H*r);c.lineTo(W,H*r);c.stroke();});
+  if(!buf)return;
+  c.beginPath();c.strokeStyle=color;c.lineWidth=1.5;c.shadowColor=color;c.shadowBlur=5;
+  for(let x=0;x<W;x++){const y=H/2-buf[Math.floor(x/W*buf.length)]*(H/2-5);x===0?c.moveTo(x,y):c.lineTo(x,y);}
+  c.stroke();c.shadowBlur=0;
+}
+
+// ─── Draw zoom (先頭5ms拡大) ──────────────────────────────────────────────────
+function drawZoom(){
+  const canvas=document.getElementById('cZoom');
+  const dpr=devicePixelRatio||1,W=canvas.clientWidth,H=canvas.clientHeight;
+  if(!W||!H)return;canvas.width=W*dpr;canvas.height=H*dpr;
+  const c=canvas.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+  [.25,.5,.75].forEach(r=>{c.beginPath();c.strokeStyle=r===.5?'rgba(255,255,255,.1)':'rgba(255,255,255,.04)';c.lineWidth=1;c.moveTo(0,H*r);c.lineTo(W,H*r);c.stroke();});
+  if(!origBuf||!degBuf)return;
+  // 先頭5ms = 44100*0.005 = 220サンプル
+  const show=Math.min(Math.floor(NATIVE_SR*.005),origBuf.length);
+  // 原信号（緑）
+  c.beginPath();c.strokeStyle='#34d399';c.lineWidth=1.5;c.shadowColor='#34d399';c.shadowBlur=4;
+  for(let x=0;x<W;x++){const idx=Math.floor(x/W*show),y=H/2-origBuf[idx]*(H/2-5);x===0?c.moveTo(x,y):c.lineTo(x,y);}
+  c.stroke();c.shadowBlur=0;
+  // 劣化信号（橙）
+  c.beginPath();c.strokeStyle='#fb923c';c.lineWidth=1.5;c.shadowColor='#fb923c';c.shadowBlur=4;
+  for(let x=0;x<W;x++){const idx=Math.floor(x/W*show),y=H/2-degBuf[idx]*(H/2-5);x===0?c.moveTo(x,y):c.lineTo(x,y);}
+  c.stroke();c.shadowBlur=0;
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function render(){
+  const bits=+document.getElementById('bitsSlider').value;
+  const levels=Math.pow(2,bits);
+  const snr=bits>=16?'∞ dB':(6.02*bits+1.76).toFixed(1)+' dB';
+  const step=(2/levels*100).toFixed(bits>=8?3:1)+'%';
+
+  const dv=document.getElementById('bitsDisp');
+  dv.textContent=bits+' bit';
+  dv.className='sl-val'+(bits<=4?' bad':bits<=8?' warn':'');
+
+  const presets={16:'CD品質',8:'電話・旧ゲーム機',4:'超粗い',2:'ほぼ矩形波',1:'矩形波のみ'};
+  document.getElementById('bitsHint').textContent=`${levels.toLocaleString()} 段階${presets[bits]?' ('+presets[bits]+')':''} — SNR ≈ ${snr}`;
+
+  const ms=document.getElementById('mSNR');ms.textContent=snr;ms.className='mv'+(bits<=4?' bad':bits<=8?' warn':'');
+  const ml=document.getElementById('mLevels');ml.textContent=levels.toLocaleString();ml.className='mv'+(bits<=4?' bad':bits<=8?' warn':'');
+  document.getElementById('mStep').textContent=step;
+
+  origBuf=gen();degBuf=degrade(origBuf,bits);
+  requestAnimationFrame(()=>{
+    drawWave(document.getElementById('cO'),origBuf,'#c084fc');
+    drawWave(document.getElementById('cD'),degBuf,'#fb923c');
+    drawZoom();
+  });
+}
+
+// ─── Playhead ─────────────────────────────────────────────────────────────────
+function fmt(s){const ms=Math.floor((Math.max(0,s)%1)*1000);return `${Math.floor(Math.max(0,s))}:${String(ms).padStart(3,'0')}`;}
+function startPH(which,dur){
+  cancelAnimationFrame(raf);
+  function tick(){
+    const el=ctx().currentTime-startT;
+    if(el>dur+.1){['phO','phD'].forEach(id=>document.getElementById(id).classList.remove('active'));['tO','tD'].forEach(id=>document.getElementById(id).textContent='--:---');return;}
+    const fr=Math.min(Math.max(el/dur,0),1);
+    const wO=document.getElementById('wrapOrig').clientWidth,wD=document.getElementById('wrapDeg').clientWidth;
+    if(which==='orig'){document.getElementById('phO').classList.add('active');document.getElementById('phO').style.left=fr*wO+'px';document.getElementById('phD').classList.remove('active');document.getElementById('tO').textContent=fmt(el);document.getElementById('tD').textContent='--:---';}
+    else{document.getElementById('phD').classList.add('active');document.getElementById('phD').style.left=fr*wD+'px';document.getElementById('phO').classList.remove('active');document.getElementById('tD').textContent=fmt(el);document.getElementById('tO').textContent='--:---';}
+    raf=requestAnimationFrame(tick);
+  }tick();
+}
+function stopPH(){cancelAnimationFrame(raf);['phO','phD'].forEach(id=>document.getElementById(id).classList.remove('active'));['tO','tD'].forEach(id=>document.getElementById(id).textContent='--:---');}
+
+function stopAll(){
+  if(tog){clearInterval(tog);tog=null;const b=document.getElementById('btnT');b.classList.remove('playing');b.textContent='⇄ A/B 比較';}
+  if(node){try{node.stop();}catch(e){}}node=null;stopPH();
+  document.querySelectorAll('.play-btn').forEach(b=>b.classList.remove('playing'));
+}
+function play(buf,which,btnEl,frac=0){
+  stopAll();
+  const ac=ctx(),ab=ac.createBuffer(1,buf.length,NATIVE_SR);
+  ab.copyToChannel(buf,0);
+  const s=ac.createBufferSource();s.buffer=ab;s.connect(ac.destination);
+  const st=frac*(buf.length/NATIVE_SR),dur=buf.length/NATIVE_SR-st;
+  s.start(0,st);node=s;startT=ac.currentTime;
+  if(btnEl)btnEl.classList.add('playing');
+  startPH(which,dur);
+  s.onended=()=>{if(btnEl)btnEl.classList.remove('playing');stopPH();};
+}
+
+['wrapOrig','wrapDeg'].forEach((id,i)=>{
+  document.getElementById(id).addEventListener('click',e=>{
+    if(tog)return;
+    const fr=(e.clientX-e.currentTarget.getBoundingClientRect().left)/e.currentTarget.clientWidth;
+    const which=i===0?'orig':'deg';
+    play(which==='orig'?origBuf:degBuf,which,document.getElementById(which==='orig'?'btnO':'btnD'),fr);
+  });
+});
+
+// ─── WAV export ───────────────────────────────────────────────────────────────
+function encWAV(f,sr){
+  const dLen=f.length*2,buf=new ArrayBuffer(44+dLen),v=new DataView(buf);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');v.setUint32(4,36+dLen,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,dLen,true);
+  let o=44;for(let i=0;i<f.length;i++,o+=2){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(o,s<0?s*0x8000:s*0x7FFF,true);}
+  return buf;
+}
+function dlWAV(buf,name){
+  const blob=new Blob([encWAV(buf,NATIVE_SR)],{type:'audio/wav'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  document.body.appendChild(a);a.href=url;a.download=name;a.click();document.body.removeChild(a);setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+
+// ─── Load audio ───────────────────────────────────────────────────────────────
+async function loadAudio(file){
+  let dec;try{dec=await ctx().decodeAudioData(await file.arrayBuffer());}catch{alert('デコード失敗');return;}
+  let mono=new Float32Array(dec.length);
+  for(let ch=0;ch<dec.numberOfChannels;ch++){const d=dec.getChannelData(ch);for(let i=0;i<dec.length;i++)mono[i]+=d[i];}
+  for(let i=0;i<mono.length;i++)mono[i]/=dec.numberOfChannels;
+  if(dec.sampleRate!==NATIVE_SR){
+    const r=dec.sampleRate/NATIVE_SR,out=new Float32Array(Math.floor(dec.length/r));
+    for(let i=0;i<out.length;i++){const p=i*r,lo=Math.floor(p),hi=Math.min(lo+1,dec.length-1);out[i]=mono[lo]+(mono[hi]-mono[lo])*(p-lo);}
+    mono=out;
+  }
+  let pk=0;for(let i=0;i<mono.length;i++)pk=Math.max(pk,Math.abs(mono[i]));
+  if(pk>0)for(let i=0;i<mono.length;i++)mono[i]/=pk*1.05;
+  const maxS=Math.floor(NATIVE_SR*MAX_DUR);
+  wavPCM=mono.length>maxS?mono.slice(0,maxS):mono;
+  const dur=(mono.length/NATIVE_SR).toFixed(2),trim=mono.length>maxS?`（先頭${MAX_DUR}秒）`:'';
+  document.getElementById('uploadInfo').style.display='block';
+  document.getElementById('uploadInfo').textContent=`✓ ${file.name} (${dec.sampleRate}Hz, ${dec.numberOfChannels}ch, ${dur}s) ${trim}`;
+  const wb=document.getElementById('wavBtn');wb.style.display='';
+  document.querySelectorAll('.src-btn').forEach(b=>b.classList.remove('active'));wb.classList.add('active');
+  src='wav';render();
+}
+
+document.getElementById('fileInput').addEventListener('change',e=>{if(e.target.files[0])loadAudio(e.target.files[0]);});
+const zone=document.getElementById('uploadZone');
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag');});
+zone.addEventListener('dragleave',()=>zone.classList.remove('drag'));
+zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag');if(e.dataTransfer.files[0])loadAudio(e.dataTransfer.files[0]);});
+
+document.querySelectorAll('.src-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{document.querySelectorAll('.src-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');src=btn.dataset.src;render();});
+});
+document.getElementById('bitsSlider').addEventListener('input',render);
+document.getElementById('btnO').addEventListener('click',()=>play(origBuf,'orig',document.getElementById('btnO')));
+document.getElementById('btnD').addEventListener('click',()=>play(degBuf,'deg',document.getElementById('btnD')));
+document.getElementById('btnS').addEventListener('click',stopAll);
+document.getElementById('btnT').addEventListener('click',()=>{
+  if(tog){stopAll();return;}
+  const b=document.getElementById('btnT');b.textContent='■ 停止';b.classList.add('playing');
+  let ph=0;function step(){ph%2===0?play(origBuf,'orig',document.getElementById('btnO')):play(degBuf,'deg',document.getElementById('btnD'));ph++;}
+  step();tog=setInterval(step,2200);
+});
+document.getElementById('dlO').addEventListener('click',()=>{if(origBuf)dlWAV(origBuf,`orig_${src}_44100hz_16bit.wav`);});
+document.getElementById('dlD').addEventListener('click',()=>{if(degBuf){const bits=+document.getElementById('bitsSlider').value;dlWAV(degBuf,`deg_${src}_44100hz_${bits}bit.wav`);}});
+
+render();window.addEventListener('resize',()=>requestAnimationFrame(render));
+</script>
+</body>
+</html>
